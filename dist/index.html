@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ВЕКТОР — планировщик целей</title>
+<style>
+:root{
+  --bg:#F4F5F7;--sf:#FFFFFF;--sf2:#FAFBFC;--bd:#DFE3E8;--bd2:#C6CDD5;
+  --tx:#16191D;--tx2:#5A6472;--tx3:#8A94A2;
+  --ac:#1B4F8A;--acw:#EAF1F9;--ok:#1A7F4B;--okw:#E9F5EE;
+  --wn:#9A6206;--wnw:#FDF3E3;--dg:#B3261E;--dgw:#FBEDEB;
+  --r:6px;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,sans-serif;
+  --mono:'Cascadia Mono','Consolas',ui-monospace,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font:14px/1.5 var(--ui);background:var(--bg);color:var(--tx);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#CBD2DA;border:3px solid var(--bg);border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#AEB7C2}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.app{display:grid;grid-template-columns:274px minmax(0,1fr);height:100vh}
+
+/* ---------- боковая панель ---------- */
+.side{background:var(--sf);border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;gap:10px;align-items:center;padding:16px 16px 14px;border-bottom:1px solid var(--bd)}
+.brand svg{width:30px;height:30px;flex:none}
+.brand b{display:block;font-size:15px;font-weight:700;letter-spacing:.04em}
+.brand span{display:block;font-size:11px;color:var(--tx3)}
+.side-scroll{flex:1;overflow-y:auto;padding:12px 10px}
+.sec{margin-bottom:16px}
+.sec-h{display:flex;align-items:center;gap:6px;padding:4px 6px 8px}
+.sec-h h2{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--tx3);flex:1}
+.sec-h .cnt{font:11px var(--mono);color:var(--tx3)}
+.iconbtn{width:22px;height:22px;border:1px solid var(--bd);background:var(--sf);border-radius:4px;color:var(--tx2);cursor:pointer;line-height:1;font-size:14px;display:grid;place-items:center}
+.iconbtn:hover{background:var(--acw);border-color:var(--ac);color:var(--ac)}
+.gitem{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:var(--r);padding:8px 9px;cursor:pointer;margin-bottom:2px}
+.gitem:hover{background:var(--sf2);border-color:var(--bd)}
+.gitem.on{background:var(--acw);border-color:#BBD2EA}
+.gitem .t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gitem .m{display:flex;align-items:center;gap:7px;margin-top:5px;font:11px var(--mono);color:var(--tx2)}
+.bar{flex:1;height:3px;background:#E4E8ED;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac)}
+.bar i.warn{background:var(--wn)} .bar i.ok{background:var(--ok)}
+.side-empty{font-size:12px;color:var(--tx3);padding:6px}
+.side-foot{border-top:1px solid var(--bd);padding:10px;display:flex;gap:6px}
+.side-foot .btn{flex:1;justify-content:center}
+
+/* ---------- кнопки ---------- */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--bd2);background:var(--sf);border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s;white-space:nowrap}
+.btn:hover{background:var(--sf2);border-color:var(--tx3)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.pri:hover{background:#164273;border-color:#164273}
+.btn.dg{color:var(--dg)}
+.btn.dg:hover{background:var(--dgw);border-color:var(--dg)}
+.btn.sm{height:26px;padding:0 9px;font-size:12px;font-weight:500}
+.btn.link{border:none;background:none;color:var(--ac);padding:0 4px;height:auto;font-weight:600}
+.btn.link:hover{text-decoration:underline;background:none}
+
+/* ---------- основная область ---------- */
+.main{display:flex;flex-direction:column;min-height:0}
+.head{background:var(--sf);border-bottom:1px solid var(--bd);padding:14px 22px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.head h1{font-size:19px;font-weight:650;line-height:1.25;max-width:640px}
+.hmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:12px;color:var(--tx2)}
+.hact{display:flex;gap:6px;flex-wrap:wrap}
+.body{flex:1;overflow-y:auto;padding:18px 22px 40px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--sf2);border:1px solid var(--bd);color:var(--tx2)}
+.badge.ai{background:var(--acw);border-color:#BBD2EA;color:var(--ac)}
+.badge.off{background:var(--okw);border-color:#BFE0CD;color:var(--ok)}
+.badge.wn{background:var(--wnw);border-color:#EBD5A8;color:var(--wn)}
+.badge.dg{background:var(--dgw);border-color:#EFC7C3;color:var(--dg)}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin-bottom:14px}
+.met{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:11px 13px}
+.met .l{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.met .v{font:600 21px/1.2 var(--mono);margin-top:5px;letter-spacing:-.02em}
+.met .s{font-size:11.5px;color:var(--tx2);margin-top:3px}
+.met .s.ok{color:var(--ok)} .met .s.dg{color:var(--dg)} .met .s.wn{color:var(--wn)}
+
+.panel{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);margin-bottom:14px}
+.panel>h3{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx2);padding:11px 14px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.panel>h3 .btn{text-transform:none;letter-spacing:0}
+.pbody{padding:14px}
+.grid{display:grid;gap:12px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.g2{grid-template-columns:1fr 1fr}
+label.f{display:block}
+label.f>span{display:block;font-size:11.5px;font-weight:600;color:var(--tx2);margin-bottom:5px}
+input[type=text],input[type=number],input[type=date],input[type=password],select,textarea{
+  width:100%;height:32px;padding:0 9px;border:1px solid var(--bd2);border-radius:var(--r);background:var(--sf);font-size:13px}
+textarea{height:auto;min-height:72px;padding:8px 9px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none;box-shadow:0 0 0 3px var(--acw)}
+input[type=range]{width:100%;accent-color:var(--ac);height:20px}
+.hint{font-size:11.5px;color:var(--tx3);line-height:1.5;margin-top:7px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- таблица действий ---------- */
+table{width:100%;border-collapse:collapse}
+thead th{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx3);text-align:left;padding:7px 10px;border-bottom:1px solid var(--bd);background:var(--sf2)}
+tbody td{padding:9px 10px;border-bottom:1px solid #EDEFF2;vertical-align:top;font-size:13px}
+tbody tr:hover{background:var(--sf2)}
+tbody tr.done .at{color:var(--tx3);text-decoration:line-through}
+td.n{font:12.5px var(--mono);white-space:nowrap;text-align:right}
+td.c{width:34px}
+td.a{width:74px;text-align:right;white-space:nowrap}
+.at{font-weight:600}
+.ad{font-size:12px;color:var(--tx2);margin-top:2px}
+.alink{font-size:11.5px;margin-top:3px}
+.ph{border-top:1px solid var(--bd)}
+.ph:first-child{border-top:none}
+.ph-h{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--sf2);cursor:pointer}
+.ph-h .n{font:600 12px var(--mono);color:var(--ac);min-width:20px}
+.ph-h .t{font-weight:650;font-size:13.5px;flex:1}
+.ph-h .s{font:11.5px var(--mono);color:var(--tx2)}
+.ph-h .tg{color:var(--tx3);font-size:10px;transition:transform .12s}
+.ph.closed .tg{transform:rotate(-90deg)}
+.ph.closed .ph-b{display:none}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--ac);cursor:pointer;margin-top:2px}
+.empty{padding:28px 16px;text-align:center;color:var(--tx3);font-size:13px}
+
+/* ---------- график ---------- */
+.tl{position:relative;padding:22px 0 26px}
+.tl-axis{position:relative;height:16px;border-bottom:1px solid var(--bd);margin-bottom:8px}
+.tl-tick{position:absolute;top:0;font:10.5px var(--mono);color:var(--tx3);transform:translateX(-50%);white-space:nowrap}
+.tl-tick::after{content:'';position:absolute;left:50%;top:14px;width:1px;height:6px;background:var(--bd2)}
+.tl-row{position:relative;height:20px;margin-bottom:5px}
+.tl-lbl{position:absolute;left:0;top:2px;font-size:11.5px;color:var(--tx2);width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-track{position:absolute;left:118px;right:0;top:0;bottom:0;background:var(--sf2);border-radius:3px}
+.tl-bar{position:absolute;top:3px;height:14px;border-radius:3px;background:var(--ac);opacity:.85}
+.tl-bar.dn{background:var(--ok);opacity:.5}
+.tl-mark{position:absolute;top:-20px;bottom:-4px;width:1px;background:var(--dg)}
+.tl-mark.fin{background:var(--ac)}
+.tl-mark span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font:10px var(--mono);white-space:nowrap;color:var(--dg)}
+.tl-mark.fin span{color:var(--ac)}
+.tl-wrap{position:relative;margin-left:118px}
+
+/* ---------- выводы, источники ---------- */
+.notes{list-style:none}
+.notes li{padding:7px 0 7px 20px;border-bottom:1px solid #EDEFF2;font-size:13px;position:relative}
+.notes li:last-child{border:none}
+.notes li::before{content:'';position:absolute;left:4px;top:14px;width:5px;height:5px;border-radius:50%;background:var(--tx3)}
+.notes li.ok::before{background:var(--ok)} .notes li.wn::before{background:var(--wn)} .notes li.dg::before{background:var(--dg)}
+.notes b{font-family:var(--mono);font-weight:600}
+.src{display:block;padding:8px 0;border-bottom:1px solid #EDEFF2;font-size:12.5px}
+.src:last-child{border:none}
+.src a{color:var(--ac);text-decoration:none;font-weight:600}
+.src a:hover{text-decoration:underline}
+.src p{color:var(--tx2);font-size:12px;margin-top:2px}
+.src .u{font:10.5px var(--mono);color:var(--tx3)}
+
+/* ---------- модальные окна ---------- */
+.ov{position:fixed;inset:0;background:rgba(20,24,28,.42);display:none;align-items:center;justify-content:center;padding:24px;z-index:50}
+.ov.on{display:flex}
+.mo{background:var(--sf);border-radius:8px;width:min(660px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.22)}
+.mo-h{padding:15px 18px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center}
+.mo-h h2{font-size:15.5px;font-weight:650}
+.mo-b{padding:18px;overflow-y:auto}
+.mo-f{padding:13px 18px;border-top:1px solid var(--bd);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.x{border:none;background:none;font-size:19px;color:var(--tx3);cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px}
+.x:hover{background:var(--sf2);color:var(--tx)}
+.seg{display:flex;border:1px solid var(--bd2);border-radius:var(--r);overflow:hidden}
+.seg button{flex:1;height:30px;border:none;background:var(--sf);font-size:12.5px;font-weight:600;color:var(--tx2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--bd2)}
+.seg button.on{background:var(--ac);color:#fff}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:7px 0}
+.rev{border:1px solid var(--bd);border-radius:var(--r);margin-bottom:9px}
+.rev-h{display:flex;gap:9px;align-items:center;padding:9px 11px;background:var(--sf2);font-weight:650;font-size:13px}
+.rev-a{padding:7px 11px;border-top:1px solid #EDEFF2;font-size:12.5px;display:flex;gap:9px}
+.rev-a .h{font:11.5px var(--mono);color:var(--tx2);white-space:nowrap;margin-left:auto}
+.warnbox{background:var(--wnw);border:1px solid #EBD5A8;border-radius:var(--r);padding:10px 12px;font-size:12.5px;color:#6B4708;margin-bottom:12px}
+.errbox{background:var(--dgw);border:1px solid #EFC7C3;border-radius:var(--r);padding:10px 12px;font-size:12.5px;color:#7F1D17;margin-bottom:12px}
+
+/* ---------- уведомления ---------- */
+#toasts{position:fixed;right:18px;bottom:18px;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{background:var(--sf);border:1px solid var(--bd2);border-left:3px solid var(--ac);border-radius:var(--r);padding:10px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.12);max-width:380px}
+.toast.err{border-left-color:var(--dg)} .toast.ok{border-left-color:var(--ok)}
+.spin{width:13px;height:13px;border:2px solid var(--bd2);border-top-color:var(--ac);border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg viewBox="0 0 30 30"><rect width="30" height="30" rx="6" fill="#1B4F8A"/><path d="M8 21 L21 8 M21 8 h-7 M21 8 v7" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      <div><b>ВЕКТОР</b><span>Планировщик целей</span></div>
+    </div>
+    <div class="side-scroll">
+      <div class="sec">
+        <div class="sec-h"><h2>ИИ-цели</h2><span class="cnt" id="cntAI">0</span><button class="iconbtn" id="addAI" title="Новая ИИ-цель">+</button></div>
+        <div id="listAI"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-h"><h2>Простые цели · офлайн</h2><span class="cnt" id="cntS">0</span><button class="iconbtn" id="addS" title="Новая простая цель">+</button></div>
+        <div id="listS"></div>
+      </div>
+    </div>
+    <div class="side-foot">
+      <button class="btn sm" id="bSet">Настройки</button>
+      <button class="btn sm" id="bData">Данные</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1 id="gTitle">Цель не выбрана</h1>
+        <div class="hmeta" id="gMeta"></div>
+      </div>
+      <div class="hact" id="gAct"></div>
+    </div>
+    <div class="body" id="gBody"></div>
+  </main>
+</div>
+
+<!-- ИИ-цель -->
+<div class="ov" id="mAI"><div class="mo">
+  <div class="mo-h"><h2>Новая ИИ-цель</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b">
+    <div id="aiErr"></div>
+    <label class="f"><span>Задача — сформулируйте конкретно</span>
+      <textarea id="aPrompt" placeholder="Например: как заработать денег в 17 лет, нужна работа"></textarea></label>
+    <label class="f" style="margin-top:12px"><span>Контекст: город, возраст, опыт, ограничения</span>
+      <textarea id="aCtx" style="min-height:56px" placeholder="Например: 17 лет, Казань, без опыта, свободны вечера и выходные, нужен официальный доход"></textarea></label>
+    <div class="grid g4" style="margin-top:12px">
+      <label class="f"><span>Дедлайн</span><input type="date" id="aDl"></label>
+      <label class="f"><span>Часов в неделю</span><input type="number" id="aH" min="1" max="80" value="10"></label>
+      <label class="f"><span>Бюджет, ₽ (0 = нет)</span><input type="number" id="aB" min="0" step="500" value="0"></label>
+    </div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="aFresh" checked>
+      <span>Опираться на актуальные данные из сети (нужен ключ в настройках)</span></label>
+    <div class="hint">ИИ-цели требуют интернета и API-ключа. Простые цели считаются офлайн всегда.</div>
+  </div>
+  <div class="mo-f"><button class="btn" data-close>Отмена</button><button class="btn pri" id="aGo">Составить план</button></div>
+</div></div>
+
+<!-- простая цель -->
+<div class="ov" id="mS"><div class="mo">
+  <div class="mo-h"><h2>Новая простая цель · офлайн</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b">
+    <label class="f"><span>Название</span><input type="text" id="sTitle" placeholder="Например: накопить на ноутбук" maxlength="120"></label>
+    <div style="margin-top:12px"><span style="display:block;font-size:11.5px;font-weight:600;color:var(--tx2);margin-bottom:5px">Тип</span>
+      <div class="seg" id="sMode"><button data-m="tasks" class="on">Список действий</button><button data-m="numeric">Числовая цель</button></div></div>
+    <div id="sTasks">
+      <div class="grid g2" style="margin-top:12px">
+        <label class="f"><span>Дедлайн</span><input type="date" id="sDl"></label>
+        <label class="f"><span>Часов в неделю</span><input type="number" id="sH" min="1" max="80" value="8"></label>
+      </div>
+      <div class="hint">Действия добавите вручную в плане. Никакой сети и ИИ.</div>
+    </div>
+    <div id="sNum" style="display:none">
+      <div class="grid g4" style="margin-top:12px">
+        <label class="f"><span>Единица</span><input type="text" id="nUnit" value="₽"></label>
+        <label class="f"><span>Есть сейчас</span><input type="number" id="nStart" value="0"></label>
+        <label class="f"><span>Цель</span><input type="number" id="nTarget" value="100000"></label>
+        <label class="f"><span>Дедлайн</span><input type="date" id="nDl"></label>
+        <label class="f"><span>Взнос</span><input type="number" id="nContrib" value="10000"></label>
+        <label class="f"><span>Период</span><select id="nPeriod"><option value="month">в месяц</option><option value="week">в неделю</option></select></label>
+        <label class="f"><span>Ставка, % годовых</span><input type="number" id="nRate" value="0" step="0.5"></label>
+      </div>
+      <div class="hint">Считает срок достижения и необходимый взнос. Работает без интернета.</div>
+    </div>
+  </div>
+  <div class="mo-f"><button class="btn" data-close>Отмена</button><button class="btn pri" id="sGo">Создать</button></div>
+</div></div>
+
+<!-- редактор действия -->
+<div class="ov" id="mA"><div class="mo" style="width:min(560px,100%)">
+  <div class="mo-h"><h2 id="maTitle">Действие</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b">
+    <label class="f"><span>Название</span><input type="text" id="eT"></label>
+    <label class="f" style="margin-top:12px"><span>Описание</span><textarea id="eD" style="min-height:60px"></textarea></label>
+    <div class="grid g4" style="margin-top:12px">
+      <label class="f"><span>Часы</span><input type="number" id="eH" min="0" step="0.5"></label>
+      <label class="f"><span>Смета, ₽</span><input type="number" id="eC" min="0" step="100"></label>
+      <label class="f"><span>Потрачено, ₽</span><input type="number" id="eS" min="0" step="100"></label>
+      <label class="f"><span>Выполнено, %</span><input type="number" id="eP" min="0" max="100" step="5"></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>Ссылка-источник</span><input type="text" id="eL" placeholder="https://"></label>
+  </div>
+  <div class="mo-f"><button class="btn dg" id="eDel">Удалить</button><span style="flex:1"></span><button class="btn" data-close>Отмена</button><button class="btn pri" id="eSave">Сохранить</button></div>
+</div></div>
+
+<!-- просмотр плана ИИ -->
+<div class="ov" id="mR"><div class="mo">
+  <div class="mo-h"><h2>План от ИИ — проверьте перед применением</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b" id="revBody"></div>
+  <div class="mo-f">
+    <div class="seg" style="width:280px;margin-right:auto"><button id="rvAdd" class="on">Добавить к плану</button><button id="rvRep">Заменить план</button></div>
+    <button class="btn" data-close>Отклонить</button><button class="btn pri" id="rvOk">Применить</button>
+  </div>
+</div></div>
+
+<!-- настройки -->
+<div class="ov" id="mSet"><div class="mo">
+  <div class="mo-h"><h2>Настройки ИИ</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b">
+    <div id="setMsg"></div>
+    <label class="f"><span>Провайдер</span><select id="cPreset">
+      <option value="perplexity">Perplexity — сразу с актуальными данными и ссылками</option>
+      <option value="openai">OpenAI-совместимый — свой адрес и модель</option>
+      <option value="ollama">Ollama локально — без интернета, качество ниже</option>
+    </select></label>
+    <div class="grid g2" style="margin-top:12px">
+      <label class="f"><span>Адрес API</span><input type="text" id="cBase"></label>
+      <label class="f"><span>Модель</span><input type="text" id="cModel"></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>API-ключ</span><input type="password" id="cKey" placeholder="pplx-… / sk-…"></label>
+    <label class="f" style="margin-top:12px"><span>Ключ поиска Tavily (необязательно, для OpenAI/Ollama)</span><input type="password" id="cSearch" placeholder="tvly-…"></label>
+    <div class="hint" id="keyHint"></div>
+  </div>
+  <div class="mo-f"><button class="btn" id="cTest">Проверить связь</button><span style="flex:1"></span><button class="btn" data-close>Закрыть</button><button class="btn pri" id="cSave">Сохранить</button></div>
+</div></div>
+
+<!-- данные -->
+<div class="ov" id="mD"><div class="mo" style="width:min(520px,100%)">
+  <div class="mo-h"><h2>Данные</h2><button class="x" data-close>×</button></div>
+  <div class="mo-b">
+    <div class="hint" id="storeHint" style="margin:0 0 14px"></div>
+    <div class="row"><button class="btn" id="dExpJson">Выгрузить всё (JSON)</button><button class="btn" id="dImp">Загрузить из JSON</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="dExpMd">Текущая цель → Markdown</button><button class="btn" id="dExpCsv">Текущая цель → CSV</button></div>
+    <div class="hint">Загрузка JSON заменяет все текущие данные. Перед этим сделайте выгрузку.</div>
+  </div>
+  <div class="mo-f"><button class="btn" data-close>Закрыть</button></div>
+</div></div>
+
+<div id="toasts"></div>
+<input type="file" id="fileIn" accept=".json" style="display:none">
+
+<script>
+'use strict';
+/* ============ оболочка ============ */
+const T = window.__TAURI__ && window.__TAURI__.core;
+const inv = (c,a)=>T.invoke(c,a);
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const nf=n=>Math.round(n).toLocaleString('ru-RU');
+const mf=n=>n>=1e6?(n/1e6).toFixed(2)+' млн':n>=1e4?Math.round(n/1e3)+' тыс':nf(n);
+const MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+let _n=0; const uid=()=>Date.now().toString(36)+(_n++).toString(36)+Math.random().toString(36).slice(2,6);
+function toast(t,k){const e=document.createElement('div');e.className='toast'+(k?' '+k:'');e.textContent=t;$('#toasts').append(e);setTimeout(()=>e.remove(),4200);}
+function openM(id){$(id).classList.add('on');}
+function closeM(){$$('.ov').forEach(o=>o.classList.remove('on'));}
+$$('.ov').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))closeM();});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();});
+
+/* ============ даты ============ */
+const DAY=86400000;
+const dp=s=>{const p=String(s||'').split('-').map(Number);return new Date(p[0]||2000,(p[1]||1)-1,p[2]||1);};
+const t0=()=>{const d=new Date();d.setHours(0,0,0,0);return d;};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const dd=(a,b)=>Math.round((a-b)/DAY);
+const fd=d=>d.getDate()+' '+MON[d.getMonth()];
+const fdl=d=>d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+
+/* ============ хранилище ============ */
+const DEF={preset:'perplexity',base:'https://api.perplexity.ai',model:'sonar',fresh:true};
+let S={v:3,active:null,goals:[],cfg:{...DEF}}, KEY='', SKEY='';
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(persist,300);}
+async function persist(){
+  const j=JSON.stringify(S);
+  try{ if(T) await inv('save_state',{json:j}); else localStorage.setItem('vektor.v3',j); }
+  catch(e){ toast('Не удалось сохранить: '+e,'err'); }
+}
+async function boot(){
+  try{
+    if(T){
+      const raw=await inv('load_state'); const o=JSON.parse(raw||'{}');
+      if(o&&o.goals) S=Object.assign(S,o);
+      KEY=await inv('get_secret',{name:'api'}); SKEY=await inv('get_secret',{name:'search'});
+      $('#storeHint').textContent='Данные: файл в %APPDATA%\\Vektor\\data.json, автоматические резервные копии — папка backups. Ключи — в диспетчере учётных данных Windows.';
+      $('#keyHint').textContent='Ключ хранится в диспетчере учётных данных Windows, а не в файле данных.';
+    }else{
+      const o=JSON.parse(localStorage.getItem('vektor.v3')||'null');
+      if(o&&o.goals) S=Object.assign(S,o);
+      KEY=localStorage.getItem('vektor.key')||''; SKEY=localStorage.getItem('vektor.search')||'';
+      $('#storeHint').textContent='Предпросмотр в браузере: данные в localStorage. В собранной программе — файл на диске и резервные копии.';
+      $('#keyHint').textContent='В браузере ключ лежит в localStorage. В собранной программе — в защищённом хранилище Windows.';
+    }
+  }catch(e){}
+  S.cfg=Object.assign({...DEF},S.cfg||{});
+  if(!S.goals.length) seed();
+  if(!S.goals.find(g=>g.id===S.active)) S.active=S.goals[0]?S.goals[0].id:null;
+  render();
+}
+function seed(){
+  const g={id:uid(),kind:'simple',mode:'numeric',title:'Накопить 300 000 ₽',createdAt:iso(t0()),
+    deadline:iso(addD(t0(),300)),hpw:8,budget:0,phases:[],actions:[],sources:[],
+    num:{unit:'₽',start:40000,target:300000,contrib:25000,period:'month',rate:14}};
+  S.goals.push(g); S.active=g.id;
+}
+const G=()=>S.goals.find(g=>g.id===S.active)||null;
+
+/* ============ расчёты (единый источник истины) ============ */
+function calc(g){
+  const A=g.actions||[], w=a=>Math.max(+a.hours||0,.25);
+  const totalW=A.reduce((s,a)=>s+w(a),0);
+  const doneW=A.reduce((s,a)=>s+w(a)*(+a.progress||0)/100,0);
+  const pct=totalW?doneW/totalW*100:0;
+  const totalH=A.reduce((s,a)=>s+(+a.hours||0),0);
+  const remH=A.reduce((s,a)=>s+(+a.hours||0)*(1-(+a.progress||0)/100),0);
+  const t=t0(), dl=dp(g.deadline), daysLeft=dd(dl,t);
+  const hpw=Math.max(+g.hpw||0,.5);
+  const reqHpw=remH/(Math.max(daysLeft,1)/7);
+  let cum=0; const sch={};
+  for(const a of A){
+    const rem=(+a.hours||0)*(1-(+a.progress||0)/100);
+    if(rem<=0){const d=a.doneAt?dp(a.doneAt):t;sch[a.id]={s:d,e:d,done:true};continue;}
+    const s0=Math.floor(cum/(hpw/7)), s1=Math.max(Math.ceil((cum+rem)/(hpw/7)),s0+1);
+    sch[a.id]={s:addD(t,s0),e:addD(t,s1),done:false}; cum+=rem;
+  }
+  const forecast=remH>0?Object.values(sch).reduce((m,x)=>x.e>m?x.e:m,t):t;
+  const since=addD(t,-28);
+  const recentH=A.filter(a=>a.doneAt&&dp(a.doneAt)>=since).reduce((s,a)=>s+(+a.hours||0),0);
+  const factHpw=recentH/4;
+  const factFore=factHpw>=.25?addD(t,Math.ceil(remH/(factHpw/7))):null;
+  const cost=A.reduce((s,a)=>s+(+a.cost||0),0), spent=A.reduce((s,a)=>s+(+a.spent||0),0);
+  const doneN=A.filter(a=>(+a.progress||0)>=100).length;
+  return {pct,totalH,remH,daysLeft,reqHpw,hpw,forecast,slack:dd(dl,forecast),sch,
+    feasible:reqHpw<=hpw+1e-9,cost,spent,factHpw,factFore,doneN,n:A.length};
+}
+function numCalc(n){
+  const P=n.period==='week'?52:12, r=Math.pow(1+(+n.rate||0)/100,1/P)-1;
+  const start=+n.start||0, target=+n.target||0, c=+n.contrib||0;
+  let bal=start,k=0,paid=0; const rows=[];
+  while(bal<target&&k<1200){
+    const int=bal*r; bal=bal+int+c; paid+=c; k++;
+    if(rows.length<18) rows.push({k,bal,int,paid});
+  }
+  const date=addD(t0(),Math.round(k*365.25/P));
+  const days=Math.max(dd(dp(n.deadline),t0()),1), kk=Math.max(days/(365.25/P),1e-9);
+  const gr=Math.pow(1+r,kk), f=r>1e-12?(gr-1)/r:kk;
+  const need=Math.max((target-start*gr)/f,0);
+  return {k,date,bal,paid,interest:bal-start-paid,rows,reached:bal>=target&&target>0,need,
+    perLabel:n.period==='week'?'нед':'мес',daysLeft:days,ok:date<=dp(n.deadline)};
+}
+
+/* ============ сеть ============ */
+async function http(url,headers,body){
+  if(T){ const txt=await inv('http_json',{url,headers,body:body||null}); return JSON.parse(txt); }
+  const r=await fetch(url,{method:body?'POST':'GET',headers,body:body||undefined});
+  if(!r.ok) throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,240));
+  return r.json();
+}
+async function tavily(q){
+  const j=await http('https://api.tavily.com/search',
+    {'Content-Type':'application/json','Authorization':'Bearer '+SKEY},
+    JSON.stringify({query:q,max_results:6,search_depth:'advanced'}));
+  return (j.results||[]).map(r=>({title:r.title,url:r.url,text:(r.content||'').slice(0,700)}));
+}
+function extractJSON(txt){
+  let s=String(txt||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  const a=s.indexOf('{'), b=s.lastIndexOf('}');
+  if(a<0||b<=a) throw new Error('модель не вернула JSON');
+  return JSON.parse(s.slice(a,b+1));
+}
+const SYS='Ты — планировщик достижения целей. Отвечай ТОЛЬКО валидным JSON без пояснений и без markdown. '
+ +'Правила: действия конкретные и проверяемые (глагол + объект + измеримый результат), без мотивации и общих слов; '
+ +'учитывай возраст, город, законодательство и ограничения из контекста; опирайся на предоставленные свежие данные и указывай ссылки; '
+ +'если данных не хватает — честно напиши об этом в warnings, не выдумывай факты, ставки и вакансии.';
+function userPrompt(g,src){
+  const c=calc(g), weeks=Math.max(c.daysLeft,7)/7;
+  const budget=Math.round(Math.max(g.hpw*weeks,8));
+  return [
+    'Сегодня: '+fdl(t0())+'.',
+    'Задача: '+g.prompt,
+    g.context?('Контекст: '+g.context):'',
+    'Дедлайн: '+fdl(dp(g.deadline))+'. Доступно '+g.hpw+' ч/нед. Бюджет: '+(g.budget||0)+' ₽.',
+    'Суммарный объём плана должен быть примерно '+budget+' ч (не больше '+Math.round(budget*1.25)+' ч).',
+    src.length?('АКТУАЛЬНЫЕ ДАННЫЕ ИЗ СЕТИ:\n'+src.map((s,i)=>'['+(i+1)+'] '+s.title+' — '+s.url+'\n'+s.text).join('\n\n')):'Свежих данных нет: не указывай конкретные цифры и вакансии как факт.',
+    'Формат ответа:',
+    '{"phases":[{"title":"...","actions":[{"title":"...","desc":"...","hours":3,"cost":0,"source":"https://..."}]}],"warnings":["..."],"sources":[{"title":"...","url":"https://..."}]}',
+    'Требования: 3–5 фаз, 10–16 действий, всё по-русски, часы числом, cost в рублях (0 если бесплатно).'
+  ].filter(Boolean).join('\n');
+}
+async function aiPlan(g){
+  if(!KEY && S.cfg.preset!=='ollama') throw new Error('Не указан API-ключ. Откройте «Настройки».');
+  let src=[];
+  const wantFresh=g.fresh!==false;
+  if(wantFresh && SKEY && S.cfg.preset!=='perplexity'){
+    try{ src=await tavily(g.prompt+(g.context?' '+g.context:'')); }
+    catch(e){ toast('Поиск недоступен: '+e.message,'err'); }
+  }
+  const body={model:S.cfg.model,messages:[{role:'system',content:SYS},{role:'user',content:userPrompt(g,src)}],temperature:.25};
+  if(S.cfg.preset!=='perplexity') body.response_format={type:'json_object'};
+  const j=await http(S.cfg.base.replace(/\/+$/,'')+'/chat/completions',
+    {'Content-Type':'application/json','Authorization':'Bearer '+(KEY||'ollama')},JSON.stringify(body));
+  const msg=j.choices&&j.choices[0]&&j.choices[0].message;
+  const plan=extractJSON(msg&&(msg.content||''));
+  const phases=[],actions=[];
+  (plan.phases||[]).slice(0,6).forEach(p=>{
+    const pid=uid(); phases.push({id:pid,title:String(p.title||'Этап').slice(0,90)});
+    (p.actions||[]).slice(0,10).forEach(a=>actions.push({id:uid(),phase:pid,
+      title:String(a.title||'Действие').slice(0,160),desc:String(a.desc||'').slice(0,400),
+      hours:Math.max(0,Math.min(+a.hours||1,200)),cost:Math.max(0,+a.cost||0),spent:0,
+      progress:0,doneAt:null,link:String(a.source||'').startsWith('http')?String(a.source):''}));
+  });
+  if(!actions.length) throw new Error('Модель вернула пустой план');
+  const sources=[];
+  (plan.sources||[]).forEach(s=>{if(s&&s.url)sources.push({title:String(s.title||s.url),url:String(s.url)})});
+  (j.citations||[]).forEach(u=>{if(!sources.find(s=>s.url===u))sources.push({title:String(u).replace(/^https?:\/\//,'').split('/')[0],url:String(u)})});
+  src.forEach(s=>{if(!sources.find(x=>x.url===s.url))sources.push({title:s.title,url:s.url,text:s.text})});
+  return {phases,actions,sources,warnings:(plan.warnings||[]).map(String),
+    grounded:src.length>0||S.cfg.preset==='perplexity',model:S.cfg.model,at:new Date().toISOString()};
+}
+
+/* ============ просмотр плана ============ */
+let REV=null,REVMODE='add';
+function showReview(res){
+  REV=res; REVMODE='add'; $('#rvAdd').classList.add('on'); $('#rvRep').classList.remove('on');
+  const h=[];
+  if(res.warnings.length) h.push('<div class="warnbox"><b>Модель предупреждает:</b><br>'+res.warnings.map(esc).join('<br>')+'</div>');
+  if(!res.grounded) h.push('<div class="warnbox">План построен без свежих данных из сети. Конкретные цифры и вакансии проверьте сами.</div>');
+  h.push('<div class="hint" style="margin:0 0 12px">Модель: '+esc(res.model)+' · действий: '+res.actions.length+' · часов: '+res.actions.reduce((s,a)=>s+a.hours,0)+' · смета: '+nf(res.actions.reduce((s,a)=>s+a.cost,0))+' ₽</div>');
+  res.phases.forEach((p,i)=>{
+    h.push('<div class="rev"><div class="rev-h"><input type="checkbox" class="rvP" data-p="'+p.id+'" checked><span>'+(i+1)+'. '+esc(p.title)+'</span></div>');
+    res.actions.filter(a=>a.phase===p.id).forEach(a=>{
+      h.push('<div class="rev-a"><span>'+esc(a.title)+(a.desc?'<br><span style="color:var(--tx2)">'+esc(a.desc)+'</span>':'')+'</span><span class="h">'+a.hours+' ч'+(a.cost?' · '+nf(a.cost)+' ₽':'')+'</span></div>');
+    });
+    h.push('</div>');
+  });
+  if(res.sources.length){
+    h.push('<h3 style="font-size:12px;text-transform:uppercase;color:var(--tx2);margin:14px 0 4px">Источники</h3>');
+    res.sources.slice(0,12).forEach(s=>h.push('<div class="src"><a href="'+esc(s.url)+'" data-ext>'+esc(s.title)+'</a><div class="u">'+esc(s.url)+'</div></div>'));
+  }
+  $('#revBody').innerHTML=h.join(''); openM('#mR');
+}
+$('#rvAdd').onclick=()=>{REVMODE='add';$('#rvAdd').classList.add('on');$('#rvRep').classList.remove('on');};
+$('#rvRep').onclick=()=>{REVMODE='rep';$('#rvRep').classList.add('on');$('#rvAdd').classList.remove('on');};
+$('#rvOk').onclick=()=>{
+  const g=G(); if(!g||!REV) return;
+  const keep=new Set($$('.rvP').filter(c=>c.checked).map(c=>c.dataset.p));
+  const ph=REV.phases.filter(p=>keep.has(p.id)), ac=REV.actions.filter(a=>keep.has(a.phase));
+  if(!ac.length){toast('Не выбрано ни одного этапа','err');return;}
+  if(REVMODE==='rep'){
+    const done=(g.actions||[]).filter(a=>(+a.progress||0)>0).length;
+    if(done&&!confirm('В текущем плане есть выполненные действия ('+done+'). Замена удалит их вместе с прогрессом. Продолжить?'))return;
+    g.phases=ph; g.actions=ac;
+  }else{ g.phases=(g.phases||[]).concat(ph); g.actions=(g.actions||[]).concat(ac); }
+  g.sources=REV.sources; g.ai={model:REV.model,at:REV.at,grounded:REV.grounded};
+  save(); closeM(); render(); toast('План применён','ok');
+};
+
+/* ============ отрисовка ============ */
+const collapsed=new Set();
+function render(){
+  const ai=S.goals.filter(g=>g.kind==='ai'), sm=S.goals.filter(g=>g.kind==='simple');
+  $('#cntAI').textContent=ai.length; $('#cntS').textContent=sm.length;
+  const item=g=>{
+    const c=g.mode==='numeric'?null:calc(g);
+    const pct=c?c.pct:numCalc(g.num).bal/Math.max(g.num.target,1)*100;
+    const days=dd(dp(g.deadline),t0());
+    const cls=pct>=100?'ok':(c&&!c.feasible?'warn':'');
+    return '<button class="gitem'+(g.id===S.active?' on':'')+'" data-g="'+g.id+'"><div class="t">'+esc(g.title)+'</div>'
+      +'<div class="m"><span>'+Math.round(Math.min(pct,100))+'%</span><div class="bar"><i class="'+cls+'" style="width:'+Math.min(pct,100)+'%"></i></div>'
+      +'<span>'+(days>=0?days+' дн':'просроч.')+'</span></div></button>';
+  };
+  $('#listAI').innerHTML=ai.map(item).join('')||'<div class="side-empty">Нет ИИ-целей</div>';
+  $('#listS').innerHTML=sm.map(item).join('')||'<div class="side-empty">Нет простых целей</div>';
+  $$('[data-g]').forEach(b=>b.onclick=()=>{S.active=b.dataset.g;save();render();});
+  const g=G();
+  if(!g){$('#gTitle').textContent='Цель не выбрана';$('#gMeta').innerHTML='';$('#gAct').innerHTML='';
+    $('#gBody').innerHTML='<div class="panel"><div class="empty">Создайте ИИ-цель — программа составит план действий по актуальным данным.<br>Или простую цель — она считается офлайн, без сети и ИИ.</div></div>';return;}
+  $('#gTitle').textContent=g.title;
+  const c=g.mode==='numeric'?null:calc(g);
+  $('#gMeta').innerHTML='<span class="badge '+(g.kind==='ai'?'ai':'off')+'">'+(g.kind==='ai'?'ИИ-цель':'офлайн')+'</span>'
+    +'<span>создана '+fdl(dp(g.createdAt))+'</span><span>·</span><span>дедлайн '+fdl(dp(g.deadline))+'</span>'
+    +(g.mode==='numeric'?'<span>·</span><span>числовая цель</span>':'<span>·</span><span>'+c.n+' действий · '+c.totalH+' ч</span>')
+    +(g.ai?'<span>·</span><span>план: '+esc(g.ai.model)+(g.ai.grounded?' · со свежими данными':'')+'</span>':'');
+  $('#gAct').innerHTML=(g.mode==='numeric'?'':'<button class="btn" id="bRecalc">Пересчитать</button>')
+    +(g.kind==='ai'?'<button class="btn pri" id="bRegen">Обновить план через ИИ</button>':'')
+    +'<button class="btn" id="bEditG">Изменить цель</button><button class="btn dg" id="bDelG">Удалить</button>';
+  const body=$('#gBody'), sc=body.scrollTop;
+  body.innerHTML=g.mode==='numeric'?viewNumeric(g):viewTasks(g,c);
+  body.scrollTop=sc;
+  bindBody(g,c);
+}
+
+/* ---- числовая цель ---- */
+function viewNumeric(g){
+  const n=g.num, r=numCalc(n), u=esc(n.unit||'');
+  return '<div class="metrics">'
+   +met('Цель',mf(n.target)+' '+u,'сейчас '+mf(n.start)+' '+u)
+   +met('Достигнуто',Math.round(Math.min(r.bal/Math.max(n.target,1)*100,100))+'%','при взносе '+nf(n.contrib)+' '+u+'/'+r.perLabel)
+   +met('Срок',r.reached?r.k+' '+r.perLabel:'—',r.reached?'дата '+fdl(r.date):'взнос слишком мал')
+   +met('Нужный взнос',nf(r.need)+' '+u,'в '+r.perLabel+' до дедлайна',r.need<=n.contrib?'ok':'wn')
+   +met('До дедлайна',r.daysLeft+' дн',r.ok?'успеваете':'не успеваете',r.ok?'ok':'dg')
+   +'</div>'
+   +'<div class="panel"><h3>Параметры расчёта</h3><div class="pbody"><div class="grid g4">'
+   +fld('Единица','nUnit',n.unit,'text')+fld('Есть сейчас','nStart',n.start)+fld('Цель','nTarget',n.target)
+   +fld('Взнос','nContrib',n.contrib)+fld('Ставка, % годовых','nRate',n.rate,'number','0.5')
+   +'<label class="f"><span>Период</span><select id="nPeriod"><option value="month"'+(n.period==='month'?' selected':'')+'>в месяц</option><option value="week"'+(n.period==='week'?' selected':'')+'>в неделю</option></select></label>'
+   +fld('Дедлайн','nDl',g.deadline,'date')
+   +'</div><div class="hint">Расчёт локальный: сложный процент по вкладу + регулярный взнос. Ставка 0 — простое накопление.</div></div></div>'
+   +'<div class="panel"><h3>Выводы</h3><div class="pbody"><ul class="notes">'
+   +(r.reached?note('ok','Цель достигается за <b>'+r.k+' '+r.perLabel+'</b> — '+fdl(r.date)+'. Своих взносов <b>'+nf(r.paid)+' '+u+'</b>, проценты <b>'+nf(r.interest)+' '+u+'</b>.')
+             :note('dg','При взносе '+nf(n.contrib)+' '+u+' цель не достигается за 100 лет. Увеличьте взнос минимум до <b>'+nf(r.need)+' '+u+'</b>.'))
+   +note(r.ok?'ok':'wn','Чтобы успеть к '+fdl(dp(g.deadline))+', нужен взнос <b>'+nf(r.need)+' '+u+'/'+r.perLabel+'</b>. Разница с текущим: '+(r.need>n.contrib?'+':'')+nf(r.need-n.contrib)+' '+u+'.')
+   +(n.rate>0?note('','Ставка '+n.rate+'% годовых учтена как сложный процент с капитализацией каждый период.'):'')
+   +'</ul></div></div>'
+   +(r.rows.length?'<div class="panel"><h3>График накопления · первые '+r.rows.length+' периодов</h3><table><thead><tr><th>Период</th><th style="text-align:right">Внесено</th><th style="text-align:right">Проценты</th><th style="text-align:right">Остаток</th><th style="text-align:right">% цели</th></tr></thead><tbody>'
+     +r.rows.map(x=>'<tr><td>'+x.k+'</td><td class="n">'+nf(x.paid)+'</td><td class="n">'+nf(x.int)+'</td><td class="n">'+nf(x.bal)+'</td><td class="n">'+Math.round(x.bal/Math.max(n.target,1)*100)+'%</td></tr>').join('')
+     +'</tbody></table></div>':'');
+}
+const met=(l,v,s,k)=>'<div class="met"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div><div class="s'+(k?' '+k:'')+'">'+s+'</div></div>';
+const fld=(l,id,v,t,st)=>'<label class="f"><span>'+esc(l)+'</span><input type="'+(t||'number')+'" id="'+id+'" value="'+esc(v)+'"'+(st?' step="'+st+'"':'')+'></label>';
+const note=(k,t)=>'<li class="'+k+'">'+t+'</li>';
+
+/* ---- задачная цель ---- */
+function viewTasks(g,c){
+  const overB=g.budget>0&&c.cost>g.budget;
+  let h='<div class="metrics">'
+   +met('Прогресс',Math.round(c.pct)+'%',c.doneN+' из '+c.n+' действий',c.pct>=100?'ok':'')
+   +met('До дедлайна',c.daysLeft+' дн',fdl(dp(g.deadline)),c.daysLeft<0?'dg':(c.daysLeft<7?'wn':''))
+   +met('Осталось работы',c.remH.toFixed(1)+' ч','из '+c.totalH+' ч всего')
+   +met('Нагрузка',c.reqHpw.toFixed(1)+' ч/нед','план '+c.hpw+' ч/нед',c.feasible?'ok':'dg')
+   +met('Прогноз финиша',fd(c.forecast),c.remH<=0?'цель закрыта':(c.slack>=0?'запас '+c.slack+' дн':'опоздание '+(-c.slack)+' дн'),c.remH<=0?'ok':(c.slack>=0?'ok':'dg'))
+   +met('Бюджет',g.budget>0?mf(g.budget)+' ₽':'не задан','смета '+mf(c.cost)+' ₽ · факт '+mf(c.spent)+' ₽',overB?'dg':'')
+   +'</div>';
+  h+='<div class="panel"><h3>Параметры пересчёта</h3><div class="pbody"><div class="grid g4">'
+   +'<label class="f"><span>Часов в неделю: <b id="oH">'+c.hpw+'</b></span><input type="range" id="rH" min="1" max="60" step="1" value="'+c.hpw+'"><input type="number" id="nH" min="1" max="80" value="'+c.hpw+'" style="margin-top:6px"></label>'
+   +fld('Дедлайн','pDl',g.deadline,'date')+fld('Бюджет, ₽','pB',g.budget,'number','500')
+   +'<label class="f"><span>Прогресс по факту</span><input type="text" value="'+(c.factHpw>0?c.factHpw.toFixed(1)+' ч/нед':'нет данных')+'" disabled></label>'
+   +'</div><div class="hint">Изменение параметров сразу перестраивает даты всех действий и прогноз.</div></div></div>';
+  h+=timeline(g,c);
+  const notes=[];
+  if(c.daysLeft<0) notes.push(note('dg','Дедлайн прошёл '+(-c.daysLeft)+' дн назад. Перенесите дату или сократите объём.'));
+  else if(c.feasible) notes.push(note('ok','Успеваете: требуется <b>'+c.reqHpw.toFixed(1)+' ч/нед</b> при плане '+c.hpw+'. Финиш '+fdl(c.forecast)+', запас '+Math.max(c.slack,0)+' дн.'));
+  else notes.push(note('dg','Не успеваете: требуется <b>'+c.reqHpw.toFixed(1)+' ч/нед</b>, доступно '+c.hpw+'. Нужно +'+Math.ceil(c.reqHpw-c.hpw)+' ч/нед либо перенос дедлайна на '+fdl(c.forecast)+'.'));
+  if(g.budget>0) notes.push(overB?note('wn','Смета превышает бюджет на <b>'+nf(c.cost-g.budget)+' ₽</b>. Дорогое действие: «'+esc(([...g.actions].filter(a=>a.cost>0).sort((a,b)=>b.cost-a.cost)[0]||{}).title||'')+'».')
+    :note('ok','Бюджет: запас <b>'+nf(g.budget-c.cost)+' ₽</b>.'));
+  if(c.factFore) notes.push(note('','Фактический темп за 4 недели: <b>'+c.factHpw.toFixed(1)+' ч/нед</b> → прогноз по факту '+fdl(c.factFore)+'.'));
+  const next=g.actions.find(a=>(+a.progress||0)<100);
+  notes.push(next?note('','Ближайшее действие: «'+esc(next.title)+'» — '+fdl(c.sch[next.id].s)+'.'):note('ok','Все действия выполнены.'));
+  h+='<div class="panel"><h3>Выводы</h3><div class="pbody"><ul class="notes">'+notes.join('')+'</ul></div></div>';
+  h+='<div class="panel"><h3>План действий<button class="btn sm" id="addPh">+ Этап</button></h3><div id="plan">';
+  if(!g.phases.length) h+='<div class="empty">Действий нет. Добавьте этап и действия вручную'+(g.kind==='ai'?' или нажмите «Обновить план через ИИ»':'')+'.</div>';
+  g.phases.forEach((p,i)=>{
+    const A=g.actions.filter(a=>a.phase===p.id);
+    const dh=A.reduce((s,a)=>s+(+a.hours||0)*(+a.progress||0)/100,0), th=A.reduce((s,a)=>s+(+a.hours||0),0);
+    h+='<div class="ph'+(collapsed.has(p.id)?' closed':'')+'" data-ph="'+p.id+'"><div class="ph-h"><span class="tg">▼</span><span class="n">'+String(i+1).padStart(2,'0')+'</span><span class="t">'+esc(p.title)+'</span><span class="s">'+dh.toFixed(1)+'/'+th+' ч</span>'
+      +'<button class="btn sm" data-addact="'+p.id+'">+ Действие</button><button class="btn sm dg" data-delph="'+p.id+'">×</button></div><div class="ph-b">';
+    if(!A.length) h+='<div class="empty" style="padding:16px">Пусто</div>';
+    else{
+      h+='<table><thead><tr><th></th><th>Действие</th><th style="text-align:right">Часы</th><th style="text-align:right">Смета</th><th>Срок</th><th></th></tr></thead><tbody>';
+      A.forEach(a=>{
+        const pr=+a.progress||0, s=c.sch[a.id];
+        h+='<tr class="'+(pr>=100?'done':'')+'"><td class="c"><input type="checkbox" data-chk="'+a.id+'"'+(pr>=100?' checked':'')+'></td>'
+         +'<td><div class="at">'+esc(a.title)+(pr>0&&pr<100?' <span class="badge wn">'+pr+'%</span>':'')+'</div>'
+         +(a.desc?'<div class="ad">'+esc(a.desc)+'</div>':'')
+         +(a.link?'<div class="alink"><a href="'+esc(a.link)+'" data-ext style="color:var(--ac)">источник ↗</a></div>':'')+'</td>'
+         +'<td class="n">'+(+a.hours||0)+'</td><td class="n">'+(a.cost?nf(a.cost):'—')+'</td>'
+         +'<td class="n" style="text-align:left">'+(pr>=100?(a.doneAt?fd(dp(a.doneAt)):'готово'):fd(s.e))+'</td>'
+         +'<td class="a"><button class="btn sm" data-edit="'+a.id+'">Изм.</button></td></tr>';
+      });
+      h+='</tbody></table>';
+    }
+    h+='</div></div>';
+  });
+  h+='</div></div>';
+  if(g.sources&&g.sources.length){
+    h+='<div class="panel"><h3>Источники · на что опирался план</h3><div class="pbody">'
+      +g.sources.map(s=>'<div class="src"><a href="'+esc(s.url)+'" data-ext>'+esc(s.title)+'</a>'+(s.text?'<p>'+esc(s.text.slice(0,220))+'…</p>':'')+'<div class="u">'+esc(s.url)+'</div></div>').join('')
+      +'</div></div>';
+  }
+  return h;
+}
+function timeline(g,c){
+  if(!g.actions.length) return '';
+  const t=t0(), end=addD(new Date(Math.max(dp(g.deadline),c.forecast)),3), span=Math.max(dd(end,t),1);
+  const pos=d=>Math.max(0,Math.min(dd(d,t)/span*100,100));
+  let ticks='', cur=new Date(t.getFullYear(),t.getMonth(),1);
+  while(cur<=end){ if(cur>=t) ticks+='<div class="tl-tick" style="left:'+pos(cur)+'%">'+MON[cur.getMonth()]+' '+String(cur.getFullYear()).slice(2)+'</div>'; cur=new Date(cur.getFullYear(),cur.getMonth()+1,1); }
+  let rows='';
+  g.phases.forEach(p=>{
+    const A=g.actions.filter(a=>a.phase===p.id); if(!A.length)return;
+    const ss=A.map(a=>c.sch[a.id]);
+    const s=new Date(Math.min(...ss.map(x=>x.s))), e=new Date(Math.max(...ss.map(x=>x.e)));
+    const allDone=A.every(a=>(+a.progress||0)>=100);
+    const l=pos(s), w=Math.max(pos(e)-l,1.2);
+    rows+='<div class="tl-row"><div class="tl-lbl" title="'+esc(p.title)+'">'+esc(p.title)+'</div><div class="tl-track"><div class="tl-bar'+(allDone?' dn':'')+'" style="left:'+l+'%;width:'+w+'%" title="'+fd(s)+' — '+fd(e)+'"></div></div></div>';
+  });
+  return '<div class="panel"><h3>График · '+fdl(t)+' — '+fdl(end)+'</h3><div class="pbody"><div class="tl">'
+    +'<div style="position:relative;margin-left:118px"><div class="tl-axis">'+ticks+'</div></div>'
+    +rows
+    +'<div style="position:relative;margin-left:118px;height:0">'
+    +'<div class="tl-mark" style="left:'+pos(dp(g.deadline))+'%;top:-'+(rows?g.phases.length*25+22:0)+'px"><span>дедлайн</span></div>'
+    +(c.remH>0?'<div class="tl-mark fin" style="left:'+pos(c.forecast)+'%;top:-'+(rows?g.phases.length*25+22:0)+'px"><span>финиш</span></div>':'')
+    +'</div></div></div></div>';
+}
+
+/* ============ обработчики ============ */
+function bindBody(g,c){
+  const on=(id,ev,fn)=>{const e=$(id);if(e)e.addEventListener(ev,fn);};
+  on('#bDelG','click',()=>{if(!confirm('Удалить цель «'+g.title+'» вместе с планом?'))return;
+    S.goals=S.goals.filter(x=>x.id!==g.id);S.active=S.goals[0]?S.goals[0].id:null;save();render();toast('Цель удалена');});
+  on('#bEditG','click',()=>{
+    const t=prompt('Название цели:',g.title); if(t===null)return;
+    if(t.trim())g.title=t.trim().slice(0,120);
+    if(g.kind==='ai'){const p=prompt('Задача для ИИ:',g.prompt||g.title);if(p!==null&&p.trim())g.prompt=p.trim();
+      const x=prompt('Контекст (город, возраст, ограничения):',g.context||'');if(x!==null)g.context=x.trim();}
+    save();render();});
+  on('#bRecalc','click',()=>{render();toast('Расписание и прогноз пересчитаны','ok');});
+  on('#bRegen','click',async e=>{
+    const b=e.currentTarget; b.disabled=true; b.innerHTML='<span class="spin"></span> ИИ составляет план';
+    try{ showReview(await aiPlan(g)); }catch(err){ toast('ИИ недоступен: '+err.message,'err'); }
+    b.disabled=false; b.textContent='Обновить план через ИИ';});
+  const upd=()=>{save();render();};
+  on('#rH','input',e=>{g.hpw=+e.target.value;$('#oH').textContent=g.hpw;$('#nH').value=g.hpw;clearTimeout(window._ht);window._ht=setTimeout(upd,180);});
+  on('#nH','change',e=>{g.hpw=Math.max(1,Math.min(+e.target.value||1,80));upd();});
+  on('#pDl','change',e=>{if(e.target.value){g.deadline=e.target.value;upd();}});
+  on('#pB','change',e=>{g.budget=Math.max(0,+e.target.value||0);upd();});
+  ['nUnit','nStart','nTarget','nContrib','nRate','nPeriod','nDl'].forEach(id=>on('#'+id,'change',e=>{
+    const v=e.target.value;
+    if(id==='nDl')g.deadline=v; else if(id==='nUnit'||id==='nPeriod')g.num[id==='nUnit'?'unit':'period']=v;
+    else g.num[{nStart:'start',nTarget:'target',nContrib:'contrib',nRate:'rate'}[id]]=+v||0;
+    upd();}));
+  on('#addPh','click',()=>{const t=prompt('Название этапа:','Новый этап');if(!t||!t.trim())return;
+    g.phases.push({id:uid(),title:t.trim().slice(0,90)});save();render();});
+  $('#gBody').querySelectorAll('[data-delph]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();
+    const id=b.dataset.delph;if(!confirm('Удалить этап и все его действия?'))return;
+    g.phases=g.phases.filter(p=>p.id!==id);g.actions=g.actions.filter(a=>a.phase!==id);save();render();});
+  $('#gBody').querySelectorAll('.ph-h').forEach(h=>h.onclick=e=>{
+    if(e.target.closest('button'))return; const id=h.parentElement.dataset.ph;
+    collapsed.has(id)?collapsed.delete(id):collapsed.add(id); h.parentElement.classList.toggle('closed');});
+  $('#gBody').querySelectorAll('[data-addact]').forEach(b=>b.onclick=e=>{e.stopPropagation();openAction(g,b.dataset.addact,null);});
+  $('#gBody').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openAction(g,null,g.actions.find(a=>a.id===b.dataset.edit)));
+  $('#gBody').querySelectorAll('[data-chk]').forEach(ch=>ch.onchange=()=>{
+    const a=g.actions.find(x=>x.id===ch.dataset.chk);
+    a.progress=ch.checked?100:0; a.doneAt=ch.checked?iso(t0()):null; save(); render();});
+  bindExt();
+}
+function bindExt(){
+  $$('[data-ext]').forEach(a=>a.onclick=e=>{e.preventDefault();const u=a.getAttribute('href');
+    if(T)inv('open_url',{url:u}); else window.open(u,'_blank','noopener');});
+}
+let EA=null,EP=null;
+function openAction(g,phaseId,a){
+  EA=a; EP=phaseId||(a&&a.phase);
+  $('#maTitle').textContent=a?'Изменить действие':'Новое действие';
+  $('#eT').value=a?a.title:''; $('#eD').value=a?a.desc:''; $('#eH').value=a?a.hours:2;
+  $('#eC').value=a?a.cost:0; $('#eS').value=a?a.spent||0:0; $('#eP').value=a?a.progress||0:0;
+  $('#eL').value=a?a.link||'':''; $('#eDel').style.display=a?'':'none';
+  openM('#mA'); setTimeout(()=>$('#eT').focus(),50);
+}
+$('#eSave').onclick=()=>{
+  const g=G(); if(!g)return; const t=$('#eT').value.trim();
+  if(!t){toast('Введите название действия','err');return;}
+  const o={title:t.slice(0,160),desc:$('#eD').value.trim().slice(0,400),
+    hours:Math.max(0,+$('#eH').value||0),cost:Math.max(0,+$('#eC').value||0),spent:Math.max(0,+$('#eS').value||0),
+    progress:Math.max(0,Math.min(+$('#eP').value||0,100)),link:$('#eL').value.trim()};
+  o.doneAt=o.progress>=100?(EA&&EA.doneAt?EA.doneAt:iso(t0())):null;
+  if(EA)Object.assign(EA,o); else g.actions.push(Object.assign({id:uid(),phase:EP},o));
+  save();closeM();render();
+};
+$('#eDel').onclick=()=>{const g=G();if(!g||!EA)return;g.actions=g.actions.filter(a=>a.id!==EA.id);save();closeM();render();};
+
+/* ---- создание целей ---- */
+$('#addAI').onclick=()=>{$('#aDl').value=iso(addD(t0(),60));$('#aiErr').innerHTML='';openM('#mAI');setTimeout(()=>$('#aPrompt').focus(),50);};
+$('#aGo').onclick=async()=>{
+  const p=$('#aPrompt').value.trim();
+  if(!p){$('#aiErr').innerHTML='<div class="errbox">Опишите задачу словами.</div>';return;}
+  const g={id:uid(),kind:'ai',mode:'tasks',title:p.slice(0,70),prompt:p,context:$('#aCtx').value.trim(),
+    createdAt:iso(t0()),deadline:$('#aDl').value||iso(addD(t0(),60)),hpw:Math.max(1,+$('#aH').value||10),
+    budget:Math.max(0,+$('#aB').value||0),fresh:$('#aFresh').checked,phases:[],actions:[],sources:[]};
+  const b=$('#aGo'); b.disabled=true; b.innerHTML='<span class="spin"></span> Составляю план';
+  try{
+    const res=await aiPlan(g);
+    S.goals.unshift(g); S.active=g.id; save(); closeM(); render(); showReview(res);
+    $('#aPrompt').value=''; $('#aCtx').value='';
+  }catch(e){ $('#aiErr').innerHTML='<div class="errbox">'+esc(e.message)+'</div>'; }
+  b.disabled=false; b.textContent='Составить план';
+};
+let SM='tasks';
+$('#addS').onclick=()=>{$('#sDl').value=iso(addD(t0(),60));$('#nDl').value=iso(addD(t0(),300));openM('#mS');setTimeout(()=>$('#sTitle').focus(),50);};
+$$('#sMode button').forEach(b=>b.onclick=()=>{SM=b.dataset.m;$$('#sMode button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#sTasks').style.display=SM==='tasks'?'':'none';$('#sNum').style.display=SM==='numeric'?'':'none';});
+$('#sGo').onclick=()=>{
+  const t=$('#sTitle').value.trim(); if(!t){toast('Введите название цели','err');return;}
+  const g={id:uid(),kind:'simple',mode:SM,title:t.slice(0,120),createdAt:iso(t0()),phases:[],actions:[],sources:[]};
+  if(SM==='tasks'){ g.deadline=$('#sDl').value||iso(addD(t0(),60)); g.hpw=Math.max(1,+$('#sH').value||8); g.budget=0;
+    g.phases=[{id:uid(),title:'Этап 1'}];
+  }else{ g.deadline=$('#nDl').value||iso(addD(t0(),300)); g.hpw=8; g.budget=0;
+    g.num={unit:$('#nUnit').value||'₽',start:+$('#nStart').value||0,target:+$('#nTarget').value||0,
+      contrib:+$('#nContrib').value||0,period:$('#nPeriod').value,rate:+$('#nRate').value||0}; }
+  S.goals.unshift(g);S.active=g.id;save();closeM();render();$('#sTitle').value='';toast('Цель создана','ok');
+};
+
+/* ---- настройки ---- */
+const PRE={perplexity:{base:'https://api.perplexity.ai',model:'sonar'},openai:{base:'https://api.openai.com/v1',model:'gpt-4o-mini'},ollama:{base:'http://localhost:11434/v1',model:'llama3.1'}};
+$('#bSet').onclick=()=>{$('#cPreset').value=S.cfg.preset;$('#cBase').value=S.cfg.base;$('#cModel').value=S.cfg.model;
+  $('#cKey').value=KEY;$('#cSearch').value=SKEY;$('#setMsg').innerHTML='';openM('#mSet');};
+$('#cPreset').onchange=e=>{const p=PRE[e.target.value];$('#cBase').value=p.base;$('#cModel').value=p.model;};
+async function storeKeys(){
+  KEY=$('#cKey').value.trim(); SKEY=$('#cSearch').value.trim();
+  if(T){await inv('set_secret',{name:'api',value:KEY});await inv('set_secret',{name:'search',value:SKEY});}
+  else{localStorage.setItem('vektor.key',KEY);localStorage.setItem('vektor.search',SKEY);}
+}
+$('#cSave').onclick=async()=>{
+  S.cfg={preset:$('#cPreset').value,base:$('#cBase').value.trim()||DEF.base,model:$('#cModel').value.trim()||DEF.model,fresh:true};
+  try{await storeKeys();}catch(e){toast('Хранилище ключей: '+e,'err');}
+  save();closeM();toast('Настройки сохранены','ok');
+};
+$('#cTest').onclick=async()=>{
+  $('#setMsg').innerHTML=''; const b=$('#cTest'); b.disabled=true; b.innerHTML='<span class="spin"></span> Проверка';
+  const base=$('#cBase').value.trim(), model=$('#cModel').value.trim(), key=$('#cKey').value.trim();
+  try{
+    const j=await http(base.replace(/\/+$/,'')+'/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+(key||'ollama')},
+      JSON.stringify({model,messages:[{role:'user',content:'Ответь одним словом: связь'}],max_tokens:10}));
+    const t=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+    $('#setMsg').innerHTML='<div class="warnbox" style="background:var(--okw);border-color:#BFE0CD;color:#14532D">Связь есть. Ответ модели: '+esc((t||'').slice(0,60))+'</div>';
+  }catch(e){ $('#setMsg').innerHTML='<div class="errbox">'+esc(e.message)+(T?'':'<br>В браузере запрос может блокироваться CORS. В собранной программе запрос идёт напрямую.')+'</div>'; }
+  b.disabled=false; b.textContent='Проверить связь';
+};
+
+/* ---- данные ---- */
+$('#bData').onclick=()=>openM('#mD');
+async function writeOut(name,content){
+  if(T){const ok=await inv('save_file',{name,content});if(ok)toast('Файл сохранён','ok');return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();toast('Файл выгружен','ok');
+}
+$('#dExpJson').onclick=()=>writeOut('vektor-backup-'+iso(t0())+'.json',JSON.stringify(S,null,2));
+$('#dExpMd').onclick=()=>{const g=G();if(!g)return;let md='# '+g.title+'\n\n';
+  if(g.mode==='numeric'){const r=numCalc(g.num);md+='Цель: '+g.num.target+' '+g.num.unit+'\nСейчас: '+g.num.start+'\nВзнос: '+g.num.contrib+' '+g.num.unit+'/'+r.perLabel+'\nСтавка: '+g.num.rate+'%\nСрок: '+r.k+' '+r.perLabel+' ('+iso(r.date)+')\nНужный взнос к дедлайну: '+Math.round(r.need)+'\n';}
+  else{const c=calc(g);md+='Дедлайн: '+g.deadline+' · '+g.hpw+' ч/нед · прогресс '+Math.round(c.pct)+'% · прогноз '+iso(c.forecast)+'\n\n';
+    g.phases.forEach((p,i)=>{md+='## '+(i+1)+'. '+p.title+'\n';g.actions.filter(a=>a.phase===p.id).forEach(a=>{
+      md+='- ['+((+a.progress||0)>=100?'x':' ')+'] '+a.title+' — '+a.hours+' ч'+(a.cost?', '+a.cost+' ₽':'')+' (до '+iso(c.sch[a.id].e)+')\n'+(a.desc?'  - '+a.desc+'\n':'')+(a.link?'  - источник: '+a.link+'\n':'');});md+='\n';});
+    (g.sources||[]).forEach(s=>md+='- источник: '+s.title+' — '+s.url+'\n');}
+  writeOut(g.title.replace(/[^\wа-яёА-ЯЁ -]/gi,'').slice(0,60)+'.md',md);};
+$('#dExpCsv').onclick=()=>{const g=G();if(!g)return;const c=calc(g);
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  let csv='\uFEFFЭтап;Действие;Описание;Часы;Смета;Потрачено;Прогресс;Срок;Источник\n';
+  g.phases.forEach(p=>g.actions.filter(a=>a.phase===p.id).forEach(a=>{
+    csv+=[p.title,a.title,a.desc,a.hours,a.cost,a.spent||0,(a.progress||0)+'%',iso(c.sch[a.id].e),a.link||''].map(q).join(';')+'\n';}));
+  writeOut(g.title.replace(/[^\wа-яёА-ЯЁ -]/gi,'').slice(0,60)+'.csv',csv);};
+$('#dImp').onclick=async()=>{
+  if(T){const raw=await inv('open_file');if(!raw)return;applyImport(raw);}
+  else $('#fileIn').click();
+};
+$('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>applyImport(r.result);r.readAsText(f);e.target.value='';};
+function applyImport(raw){
+  try{const o=JSON.parse(raw);if(!o||!Array.isArray(o.goals))throw new Error('не файл ВЕКТОР');
+    if(!confirm('Заменить все текущие цели данными из файла?'))return;
+    S.goals=o.goals;S.cfg=Object.assign({...DEF},o.cfg||{});S.active=S.goals[0]?S.goals[0].id:null;
+    save();closeM();render();toast('Загружено целей: '+S.goals.length,'ok');
+  }catch(e){toast('Ошибка импорта: '+e.message,'err');}
+}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();$('#addAI').click();}
+});
+boot();
+</script>
+</body>
+</html>
